@@ -10,7 +10,7 @@ from urllib.parse import quote, unquote, urlparse
 from build_multiplatform import GitBlobs, PLATFORMS as CARTRIDGES, IdentityMatcher, parse_dat, sha
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PLATFORMS = {'n3ds', 'nds', 'gamecube', 'wii', 'gba', 'gb', 'gbc', 'nes', 'snes'}
+PLATFORMS = {'n3ds', 'nds', 'gamecube', 'wii', 'gba', 'gb', 'gbc', 'nes', 'snes', 'wiiu'}
 
 
 def read(path):
@@ -26,11 +26,26 @@ def checked_file(entry):
     return json.loads(raw)
 
 
+def validate_wiiu(pack, revision, blobs):
+    """The sources are the pinned ones, and every value a patch reads is given."""
+    assert pack['sourceRevision'] == revision and revision in pack['sourceUrl'] and pack['license'] == 'CC0-1.0'
+    assert pack['identities'] and all(re.fullmatch('[0-9A-F]{16}', i['titleId']) for i in pack['identities'])
+    assert pack['sources'] and all(sha(blobs.read(s['path'])) == s['sha256'] for s in pack['sources'])
+    for block in pack['blocks']:
+        assert block['format'] == 'wiiu-patch' and len('\n'.join(block['lines'])) <= 65536
+        at = block['lines'].index('[Patch]')
+        given = {m[1] for m in (re.fullmatch(r'(\$\w+)(?::\w+)? = -?[\w.]+(?:[-+]?\w+)?', line) for line in block['lines'][:at]) if m}
+        assert len([line for line in block['lines'][:at] if line not in ('[Set]', '[Default]')]) == sum(
+            line.startswith('$') for line in block['lines'][:at])
+        patch = '\n'.join(block['lines'][at + 1:])
+        assert 'moduleMatches' in patch and set(re.findall(r'\$\w+', patch)) <= given, (pack['title'], block['title'])
+
+
 def validate():
     sources = read(ROOT / 'sources-v2.json')
     blob_sources = {key: GitBlobs(path, sources[key]['revision']) for key, path in
                    [('libretro', ROOT / '.upstream-libretro'), ('ctrpf', ROOT / '.upstream-ctrpf'),
-                    ('dolphin', ROOT.parent / 'coreGameCube/dolphin')]}
+                    ('dolphin', ROOT.parent / 'coreGameCube/dolphin'), ('cemu', ROOT / '.upstream-cemu')]}
     manifest = read(ROOT / 'platforms.json')
     assert manifest['schemaVersion'] == 2
     assert manifest['defaultEnabled'] is False
@@ -81,6 +96,10 @@ def validate():
                 assert len(pack['blocks']) == entry['blockCount']
                 assert sorted({block['format'] for block in pack['blocks']}) == entry['formats']
                 assert all(block['enabled'] is False and block['guestTested'] is False for block in pack['blocks'])
+                if platform['id'] == 'wiiu':
+                    validate_wiiu(pack, sources['cemu']['revision'], blob_sources['cemu'])
+                    total_files, total_blocks, mapped = total_files + 1, total_blocks + entry['blockCount'], mapped + 1
+                    continue
                 source_key = 'dolphin' if platform['id'] in ('gamecube', 'wii') else 'libretro'
                 assert pack['sourceRevision'] == sources[source_key]['revision']
                 assert pack['sourceRevision'] in pack['sourceUrl']

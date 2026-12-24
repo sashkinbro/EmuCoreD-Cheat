@@ -1,6 +1,6 @@
 # EmuCoreD-Cheat
 
-Typed cheat catalogs for the nine Nintendo platforms supported by
+Typed cheat catalogs for the ten Nintendo platforms supported by
 [EmuCoreD](https://github.com/sashkinbro/EmuCoreD). No ROMs, BIOS files,
 Nintendo encryption keys, or save games are distributed here.
 
@@ -17,16 +17,17 @@ Nintendo encryption keys, or save games are distributed here.
 | Game Boy Color | 933 | 9,274 | 647 | 286 |
 | NES / Famicom | 2,243 | 43,810 | 1,682 | 561 |
 | SNES / Super Famicom | 2,762 | 68,809 | 1,634 | 1,128 |
-| **Total** | **12,916** | **807,319** | **9,437** | **3,479** |
+| Wii U | 12 | 340 | 12 | 0 |
+| **Total** | **12,928** | **807,659** | **9,449** | **3,479** |
 
 These are source/catalog validation counts, **not guest execution test results**.
 Some source blocks require a format unsupported by a particular emulator adapter.
 Every code starts disabled. Much of the DS total consists of per-value item
 and character selectors from the upstream database.
 
-- `platforms.json`: schema 2 manifest with nine index locations, hashes and sizes.
+- `platforms.json`: schema 2 manifest with ten index locations, hashes and sizes.
 - `platforms/<platform>/index.json`: per-platform pack index. IDs are `n3ds`,
-  `nds`, `gamecube`, `wii`, `gba`, `gb`, `gbc`, `nes`, `snes`.
+  `nds`, `gamecube`, `wii`, `gba`, `gb`, `gbc`, `nes`, `snes`, `wiiu`.
 - `platforms/<platform>/packs/<id>.json`: typed blocks, identity evidence,
   source revision/digest, original source text and per-source license.
 - `cheats.json`: backward-compatible schema 1 **3DS-only** catalog, now with
@@ -34,6 +35,17 @@ and character selectors from the upstream database.
 - `sources-v2.json`, `LICENSES/`, and `UPSTREAM-CREDITS.cht`: source pins,
   licenses and original contributor acknowledgements.
 - `reports/`: validation results and explicitly excluded family files.
+
+## Wii U
+
+Wii U cheats change the game's code (`wiiu-patch`). They come from Cemu's community
+graphic packs: everything filed there under "Cheats", and the Xenoblade Chronicles X
+mods that change the rules of the game. A block has up to three parts: `[Set]` holds
+the values this cheat chooses, `[Default]` every value the patch reads, `[Patch]` the
+patch in Cemu's notation. Blocks of one pack share the same patch, so a program must
+merge their `[Set]` parts and patch once. Each patch names the versions of the game it
+is for (`moduleMatches`); in any other version it changes nothing. `reports/wiiu.json`
+lists the packs that were left out and why.
 
 ## Matching and execution boundaries
 
@@ -97,6 +109,9 @@ reject unsupported commands rather than assume all upstream files work.
 - [Dolphin](https://github.com/dolphin-emu/dolphin): ActionReplay/Gecko sections
   from pinned `Data/Sys/GameSettings`, under the repository's **GPL-2.0-or-later**
   default. Upstream COPYING and license text are included.
+- [Cemu community graphic packs](https://github.com/cemu-project/cemu_graphic_packs):
+  Wii U code changes, dedicated to the public domain under **CC0 1.0**. Credits named
+  in the packs are kept.
 - [CTRPF-AR-CHEAT-CODES](https://github.com/iSharingan/CTRPF-AR-CHEAT-CODES):
   unlicensed community 3DS source, linked only.
 
@@ -116,11 +131,12 @@ line-ending changes to published digests.
 ```text
 python -m unittest discover -s scripts -p test_multiplatform.py
 python scripts/build_multiplatform.py --libretro <checkout> --ctrpf <checkout> --dolphin <checkout> --generated-at <manifest-timestamp>
+python scripts/build_wiiu.py --packs .upstream-cemu
 python scripts/validate_multiplatform.py
 python scripts/validate_catalog.py
 ```
 
-Default source paths are `.upstream-libretro`, `.upstream-ctrpf`, and
+Default source paths are `.upstream-libretro`, `.upstream-ctrpf`, `.upstream-cemu`, and
 `../coreGameCube/dolphin`; source checkouts are excluded from Git. The validator
 checks every source/index/payload hash, identity boundary, disabled state,
 recognized code-line shape and legacy compatibility. It does not claim

@@ -5,7 +5,7 @@
   "required": ["schemaVersion", "platform", "generatedAt", "stats", "entries"],
   "properties": {
     "schemaVersion": {"const": 2},
-    "platform": {"enum": ["n3ds", "nds", "gamecube", "wii", "gba", "gb", "gbc", "nes", "snes"]},
+    "platform": {"enum": ["n3ds", "nds", "gamecube", "wii", "gba", "gb", "gbc", "nes", "snes", "wiiu"]},
     "generatedAt": {"type": "string"},
     "stats": {"type": "object", "required": ["files", "blocks", "mappedFiles", "manualOnlyFiles", "formats"]},
     "entries": {
